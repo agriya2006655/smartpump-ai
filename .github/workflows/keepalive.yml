@@ -1,49 +1,33 @@
-name: Keep SmartPump AI awake
-
+name: keep-awake
 on:
   schedule:
-    - cron: "0 */6 * * *"
+    - cron: "17 */6 * * *"
   workflow_dispatch:
 
 jobs:
-  wake:
+  visit:
     runs-on: ubuntu-latest
+    env:
+      APP_URL: https://smartpump-ai.streamlit.app
     steps:
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
-
-      - name: Install Playwright
-        run: |
-          pip install playwright
-          playwright install --with-deps chromium
-
-      - name: Visit and wake the app
-        run: |
+          python-version: "3.12"
+      - run: pip install playwright && playwright install --with-deps chromium
+      - run: |
           cat > wake.py << 'EOF'
+          import os
           from playwright.sync_api import sync_playwright
-
-          URL = "https://smartpump-ai.streamlit.app/"
 
           with sync_playwright() as p:
               browser = p.chromium.launch()
               page = browser.new_page()
-              page.goto(URL, timeout=90000)
-              page.wait_for_timeout(8000)
-
-              try:
-                  button = page.get_by_text("get this app back up", exact=False)
-                  if button.count() > 0:
-                      button.first.click()
-                      print("App was asleep -> clicked wake button")
-                      page.wait_for_timeout(45000)
-                  else:
-                      print("App was already awake")
-              except Exception as e:
-                  print("Wake check skipped:", e)
-
-              print("Page title:", page.title())
+              page.goto(os.environ["APP_URL"], timeout=120000)
+              page.wait_for_timeout(15000)
+              button = page.get_by_role("button", name="get this app back up")
+              if button.count():
+                  button.click()
+              page.wait_for_timeout(60000)
               browser.close()
           EOF
           python wake.py
